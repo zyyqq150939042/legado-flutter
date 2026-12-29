@@ -320,7 +320,7 @@ class AppDatabase {
       'chapterIndex': 2,
       'title': '第3章 书源规则与替换净化',
       'url': 'local://welcome_guide/2',
-      'content': '''开源阅读最核心的能力在于高度可定制的书源生态与替换净化系统。
+      'content': r'''开源阅读最核心的能力在于高度可定制的书源生态与替换净化系统。
 
 在“发现”或“我的 -> 书源管理”中，你可以导入兼容 Legado 3.0 / legado-Harmony 标准的 JSON 格式书源（支持本地 JSON 文件导入、粘贴 JSON 文本导入或网络 URL 一键导入）。
 
