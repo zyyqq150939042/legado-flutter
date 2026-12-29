@@ -228,12 +228,6 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final themeMode = ref.watch(appThemeProvider).themeMode;
-    final modeLabel = switch (themeMode) {
-      ThemeMode.system => '跟随系统昼夜',
-      ThemeMode.light => '浅色模式',
-      ThemeMode.dark => '深色模式',
-    };
     return Column(
       children: [
         Text(
