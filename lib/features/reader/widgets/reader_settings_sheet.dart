@@ -192,8 +192,8 @@ class ReaderSettingsSheet extends StatelessWidget {
                           color: preset.backgroundColor,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: selected ? cs.primary : Colors.black26,
-                            width: selected ? 2.2 : 1,
+                            color: selected ? cs.primary : cs.outline,
+                            width: selected ? 2.2 : 1.2,
                           ),
                         ),
                         alignment: Alignment.center,

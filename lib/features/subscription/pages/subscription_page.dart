@@ -18,6 +18,7 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   List<RssSource> _sources = [];
   String _selectedGroup = '全部';
   bool _loading = true;
+  bool _loadedOnce = false;
 
   @override
   void initState() {
@@ -26,7 +27,9 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (!_loadedOnce) {
+      setState(() => _loading = true);
+    }
     final list = await ref
         .read(rssSourceDaoProvider)
         .getAllSources(group: _selectedGroup);
@@ -34,6 +37,7 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
       setState(() {
         _sources = list;
         _loading = false;
+        _loadedOnce = true;
       });
     }
   }
@@ -67,7 +71,7 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  value: AppConstants.rssGroupDefaults.contains(group)
+                  initialValue: AppConstants.rssGroupDefaults.contains(group)
                       ? group
                       : '资讯',
                   decoration: const InputDecoration(labelText: '分组'),

@@ -54,17 +54,15 @@ class _CoverFlipViewState extends State<CoverFlipView>
               _animStart + (_animEnd - _animStart) * Curves.easeOut.transform(_controller.value);
         });
       });
-    _controller.addStatusListener((status) async {
+    _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         final dir = _pendingDirection;
         _pendingDirection = 0;
+        setState(() => _dragOffsetX = 0);
         if (dir == 1) {
-          await widget.onNextPage();
+          widget.onNextPage();
         } else if (dir == -1) {
-          await widget.onPrevPage();
-        }
-        if (mounted) {
-          setState(() => _dragOffsetX = 0);
+          widget.onPrevPage();
         }
       }
     });

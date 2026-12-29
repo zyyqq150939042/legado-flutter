@@ -61,17 +61,15 @@ class _SimulateCurlViewState extends State<SimulateCurlView>
         });
       });
 
-    _controller.addStatusListener((status) async {
+    _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         final dir = _pendingDir;
         _pendingDir = 0;
+        setState(() => _progress = 0);
         if (dir == 1) {
-          await widget.onNextPage();
+          widget.onNextPage();
         } else if (dir == -1) {
-          await widget.onPrevPage();
-        }
-        if (mounted) {
-          setState(() => _progress = 0);
+          widget.onPrevPage();
         }
       }
     });

@@ -20,6 +20,7 @@ class ExplorePage extends ConsumerStatefulWidget {
 class _ExplorePageState extends ConsumerState<ExplorePage> {
   List<BookSource> _sources = [];
   bool _loading = true;
+  bool _loadedOnce = false;
   String _filter = '';
 
   @override
@@ -29,12 +30,15 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (!_loadedOnce) {
+      setState(() => _loading = true);
+    }
     final list = await ref.read(bookSourceDaoProvider).getExploreSources();
     if (mounted) {
       setState(() {
         _sources = list;
         _loading = false;
+        _loadedOnce = true;
       });
     }
   }

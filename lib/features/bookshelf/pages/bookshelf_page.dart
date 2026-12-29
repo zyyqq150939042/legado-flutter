@@ -350,6 +350,7 @@ class BookshelfPage extends ConsumerWidget {
       itemBuilder: (context, index) {
         final book = books[index];
         return Card(
+          key: ValueKey(book.bookUrl),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () async {
@@ -492,6 +493,7 @@ class BookshelfPage extends ConsumerWidget {
       itemBuilder: (context, index) {
         final book = books[index];
         return InkWell(
+          key: ValueKey(book.bookUrl),
           borderRadius: BorderRadius.circular(10),
           onTap: () async {
             await context.push('/reader', extra: book.bookUrl);

@@ -40,6 +40,8 @@ class BookCoverWidget extends StatelessWidget {
           width: width,
           height: height,
           fit: BoxFit.cover,
+          fadeInDuration: const Duration(milliseconds: 120),
+          fadeOutDuration: Duration.zero,
           placeholder: (_, __) => _buildFallbackCover(radius),
           errorWidget: (_, __, ___) => _buildFallbackCover(radius),
         ),

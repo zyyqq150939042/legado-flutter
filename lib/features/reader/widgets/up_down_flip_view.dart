@@ -29,7 +29,7 @@ class UpDownFlipView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = config.themePreset;
-    final media = MediaQuery.of(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
     final formatted = TextUtils.formatChapterContent(
       rawContent,
       indentParagraphs: config.paragraphIndent,
@@ -46,8 +46,8 @@ class UpDownFlipView extends StatelessWidget {
         onTap: onCenterTap,
         child: ListView(
           padding: EdgeInsets.only(
-            top: media.padding.top + config.verticalPadding + 12,
-            bottom: media.padding.bottom + 48,
+            top: viewPadding.top + config.verticalPadding + 12,
+            bottom: viewPadding.bottom + 48,
             left: config.horizontalPadding,
             right: config.horizontalPadding,
           ),
@@ -83,6 +83,14 @@ class UpDownFlipView extends StatelessWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: hasPrevChapter ? onPrevChapter : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.textColor,
+                    disabledForegroundColor:
+                        theme.secondaryTextColor.withValues(alpha: 0.5),
+                    side: BorderSide(
+                      color: theme.secondaryTextColor.withValues(alpha: 0.45),
+                    ),
+                  ),
                   icon: const Icon(Icons.chevron_left),
                   label: const Text('上一章'),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,15 +21,29 @@ import '../utils/page_splitter.dart';
 
 /// 阅读器全局排版配置 Notifier
 class ReaderConfigNotifier extends StateNotifier<ReaderConfig> {
-  ReaderConfigNotifier() : super(const ReaderConfig()) {
-    _load();
+  ReaderConfigNotifier([SharedPreferences? initialPrefs])
+      : super(
+          initialPrefs != null
+              ? _configFromPrefs(initialPrefs)
+              : const ReaderConfig(),
+        ) {
+    if (initialPrefs == null) {
+      _load();
+    }
+  }
+
+  static ReaderConfig _configFromPrefs(SharedPreferences prefs) {
+    final raw = prefs.getString(AppConstants.prefReaderConfig);
+    if (raw != null && raw.isNotEmpty) {
+      return ReaderConfig.fromJsonString(raw);
+    }
+    return const ReaderConfig();
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(AppConstants.prefReaderConfig);
-    if (raw != null && raw.isNotEmpty) {
-      state = ReaderConfig.fromJsonString(raw);
+    if (mounted) {
+      state = _configFromPrefs(prefs);
     }
   }
 
@@ -40,7 +56,7 @@ class ReaderConfigNotifier extends StateNotifier<ReaderConfig> {
 
 final readerConfigProvider =
     StateNotifierProvider<ReaderConfigNotifier, ReaderConfig>(
-  (ref) => ReaderConfigNotifier(),
+  (ref) => ReaderConfigNotifier(ref.watch(sharedPreferencesProvider)),
 );
 
 /// 单本书阅读会话状态
@@ -353,30 +369,58 @@ class ReaderSessionNotifier extends StateNotifier<ReaderSessionState> {
     }
   }
 
-  /// 下一页（支持自动跨章）
+  /// 下一页（同步更新内存分页状态，后台异步落库，杜绝翻页动画结束后的闪页）
   Future<bool> nextPage() async {
     final pages = state.currentChapterPages;
     if (state.currentPageIndex + 1 < pages.length) {
       state = state.copyWith(currentPageIndex: state.currentPageIndex + 1);
-      await _persistProgress();
+      unawaited(_persistProgress());
       return true;
     }
-    if (state.currentChapterIndex + 1 < state.chapters.length) {
-      await jumpToChapter(state.currentChapterIndex + 1, pageIndex: 0);
+    final nextIdx = state.currentChapterIndex + 1;
+    if (nextIdx < state.chapters.length) {
+      if (state.chapterContentMap.containsKey(nextIdx)) {
+        if (!state.chapterPagesMap.containsKey(nextIdx)) {
+          _repaginateChapter(nextIdx);
+        }
+        state = state.copyWith(
+          currentChapterIndex: nextIdx,
+          currentPageIndex: 0,
+          isLoading: false,
+        );
+        _preloadNeighbors(nextIdx);
+        unawaited(_persistProgress());
+        return true;
+      }
+      await jumpToChapter(nextIdx, pageIndex: 0);
       return true;
     }
     return false;
   }
 
-  /// 上一页（支持自动跨到上一章末尾）
+  /// 上一页（同步更新内存分页状态，支持已预加载章节零闪烁无缝跨章）
   Future<bool> prevPage() async {
     if (state.currentPageIndex > 0) {
       state = state.copyWith(currentPageIndex: state.currentPageIndex - 1);
-      await _persistProgress();
+      unawaited(_persistProgress());
       return true;
     }
-    if (state.currentChapterIndex > 0) {
-      final prevIdx = state.currentChapterIndex - 1;
+    final prevIdx = state.currentChapterIndex - 1;
+    if (prevIdx >= 0) {
+      if (state.chapterContentMap.containsKey(prevIdx)) {
+        if (!state.chapterPagesMap.containsKey(prevIdx)) {
+          _repaginateChapter(prevIdx);
+        }
+        final prevPages = state.chapterPagesMap[prevIdx] ?? const [];
+        state = state.copyWith(
+          currentChapterIndex: prevIdx,
+          currentPageIndex: prevPages.isEmpty ? 0 : prevPages.length - 1,
+          isLoading: false,
+        );
+        _preloadNeighbors(prevIdx);
+        unawaited(_persistProgress());
+        return true;
+      }
       await _ensureChapterLoaded(prevIdx);
       _repaginateChapter(prevIdx);
       final prevPages = state.chapterPagesMap[prevIdx] ?? const [];
@@ -385,7 +429,7 @@ class ReaderSessionNotifier extends StateNotifier<ReaderSessionState> {
         currentPageIndex: prevPages.isEmpty ? 0 : prevPages.length - 1,
       );
       _preloadNeighbors(prevIdx);
-      await _persistProgress();
+      unawaited(_persistProgress());
       return true;
     }
     return false;
@@ -395,9 +439,14 @@ class ReaderSessionNotifier extends StateNotifier<ReaderSessionState> {
   Future<void> jumpToChapter(int chapterIndex, {int pageIndex = 0}) async {
     if (state.chapters.isEmpty) return;
     final target = chapterIndex.clamp(0, state.chapters.length - 1);
-    state = state.copyWith(isLoading: !state.chapterContentMap.containsKey(target));
-    await _ensureChapterLoaded(target);
-    _repaginateChapter(target);
+    final hasCached = state.chapterContentMap.containsKey(target);
+    if (!hasCached) {
+      state = state.copyWith(isLoading: true);
+      await _ensureChapterLoaded(target);
+    }
+    if (!state.chapterPagesMap.containsKey(target)) {
+      _repaginateChapter(target);
+    }
     final pages = state.chapterPagesMap[target] ?? const [];
     state = state.copyWith(
       currentChapterIndex: target,
@@ -405,7 +454,7 @@ class ReaderSessionNotifier extends StateNotifier<ReaderSessionState> {
       isLoading: false,
     );
     _preloadNeighbors(target);
-    await _persistProgress();
+    unawaited(_persistProgress());
   }
 
   Future<void> _persistProgress() async {

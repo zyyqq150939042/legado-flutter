@@ -22,9 +22,9 @@ class ReaderPageCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = config.themePreset;
-    final media = MediaQuery.of(context);
-    final topInset = media.padding.top;
-    final bottomInset = media.padding.bottom;
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final topInset = viewPadding.top;
+    final bottomInset = viewPadding.bottom;
 
     return Container(
       width: double.infinity,

@@ -155,6 +155,7 @@ class _RssWebViewPage extends StatefulWidget {
 class _RssWebViewPageState extends State<_RssWebViewPage> {
   late final WebViewController _controller;
   int _progress = 0;
+  bool _loadedContent = false;
 
   @override
   void initState() {
@@ -168,13 +169,23 @@ class _RssWebViewPageState extends State<_RssWebViewPage> {
           },
         ),
       );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedContent) return;
+    _loadedContent = true;
 
     if (widget.article.link.startsWith('http')) {
       _controller.loadRequest(Uri.parse(widget.article.link));
     } else {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final bg = isDark ? '#16181d' : '#ffffff';
+      final fg = isDark ? '#e5e7eb' : '#1f2329';
       _controller.loadHtmlString(
         '<html><head><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>'
-        '<body style="padding:16px;font-family:sans-serif;line-height:1.7;">'
+        '<body style="margin:0;padding:16px;background:$bg;color:$fg;font-family:sans-serif;line-height:1.7;">'
         '<h2>${widget.article.title}</h2>${widget.article.content}'
         '</body></html>',
       );

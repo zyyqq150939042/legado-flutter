@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_database.dart';
 import 'dao/book_dao.dart';
@@ -7,6 +8,8 @@ import 'dao/book_history_dao.dart';
 import 'dao/book_source_dao.dart';
 import 'dao/replace_rule_dao.dart';
 import 'dao/rss_source_dao.dart';
+
+final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase.instance);
 

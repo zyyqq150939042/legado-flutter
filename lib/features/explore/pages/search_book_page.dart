@@ -125,6 +125,7 @@ class _SearchBookPageState extends ConsumerState<SearchBookPage> {
           child: TextField(
             controller: _controller,
             autofocus: true,
+            style: TextStyle(fontSize: 15, color: cs.onSurface),
             textInputAction: TextInputAction.search,
             onSubmitted: _performSearch,
             decoration: InputDecoration(

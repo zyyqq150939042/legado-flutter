@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/app_constants.dart';
+import '../database/database_providers.dart';
 import 'app_theme.dart';
 
 class AppThemeState {
@@ -24,7 +25,8 @@ class AppThemeState {
       return AppThemePreset(
         name: '自定义',
         mainColor: customMainColor!,
-        secondColor: customSecondColor ?? customMainColor!.withValues(alpha: 0.14),
+        secondColor:
+            customSecondColor ?? customMainColor!.withValues(alpha: 0.14),
       );
     }
     final safeIdx = presetIndex.clamp(0, AppThemes.presets.length - 1);
@@ -47,23 +49,36 @@ class AppThemeState {
 }
 
 class AppThemeNotifier extends StateNotifier<AppThemeState> {
-  AppThemeNotifier() : super(const AppThemeState()) {
-    _load();
+  AppThemeNotifier([SharedPreferences? initialPrefs])
+      : super(
+          initialPrefs != null
+              ? _stateFromPrefs(initialPrefs)
+              : const AppThemeState(),
+        ) {
+    if (initialPrefs == null) {
+      _load();
+    }
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
+  static AppThemeState _stateFromPrefs(SharedPreferences prefs) {
     final idx = prefs.getInt(AppConstants.prefThemeIndex) ?? 0;
     final mainVal = prefs.getInt(AppConstants.prefCustomMainColor);
     final secVal = prefs.getInt(AppConstants.prefCustomSecondColor);
     final modeIdx = prefs.getInt(AppConstants.prefDarkMode) ?? 0;
 
-    state = AppThemeState(
+    return AppThemeState(
       presetIndex: idx,
       customMainColor: mainVal != null ? Color(mainVal) : null,
       customSecondColor: secVal != null ? Color(secVal) : null,
       themeMode: _modeFromInt(modeIdx),
     );
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      state = _stateFromPrefs(prefs);
+    }
   }
 
   Future<void> selectPreset(int index) async {
@@ -82,7 +97,10 @@ class AppThemeNotifier extends StateNotifier<AppThemeState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(AppConstants.prefThemeIndex, -1);
     await prefs.setInt(AppConstants.prefCustomMainColor, mainColor.toARGB32());
-    await prefs.setInt(AppConstants.prefCustomSecondColor, secondColor.toARGB32());
+    await prefs.setInt(
+      AppConstants.prefCustomSecondColor,
+      secondColor.toARGB32(),
+    );
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -91,7 +109,7 @@ class AppThemeNotifier extends StateNotifier<AppThemeState> {
     await prefs.setInt(AppConstants.prefDarkMode, _modeToInt(mode));
   }
 
-  ThemeMode _modeFromInt(int value) {
+  static ThemeMode _modeFromInt(int value) {
     switch (value) {
       case 1:
         return ThemeMode.light;
@@ -102,7 +120,7 @@ class AppThemeNotifier extends StateNotifier<AppThemeState> {
     }
   }
 
-  int _modeToInt(ThemeMode mode) {
+  static int _modeToInt(ThemeMode mode) {
     switch (mode) {
       case ThemeMode.light:
         return 1;
@@ -115,5 +133,5 @@ class AppThemeNotifier extends StateNotifier<AppThemeState> {
 }
 
 final appThemeProvider = StateNotifierProvider<AppThemeNotifier, AppThemeState>(
-  (ref) => AppThemeNotifier(),
+  (ref) => AppThemeNotifier(ref.watch(sharedPreferencesProvider)),
 );

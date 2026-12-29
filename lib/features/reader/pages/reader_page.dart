@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/reader_constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../data/models/reader_config.dart';
 import '../providers/reader_provider.dart';
 import '../widgets/cover_flip_view.dart';
@@ -39,7 +41,8 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
   void initState() {
     super.initState();
     _enterTime = DateTime.now();
-    _applyImmersiveMode(true);
+    // 始终保持 edgeToEdge，避免点击呼出菜单时系统栏反复伸缩引发视口高度跳动与整书重排闪烁
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
@@ -50,15 +53,9 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
 
   @override
   void dispose() {
-    _applyImmersiveMode(false);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _recordReadDuration();
     super.dispose();
-  }
-
-  void _applyImmersiveMode(bool immersive) {
-    SystemChrome.setEnabledSystemUIMode(
-      immersive ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-    );
   }
 
   Future<void> _recordReadDuration() async {
@@ -72,7 +69,6 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
 
   void _toggleMenu() {
     setState(() => _showMenu = !_showMenu);
-    _applyImmersiveMode(!_showMenu);
   }
 
   void _updateConfig(ReaderConfig newConfig) {
@@ -87,20 +83,32 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     }
   }
 
-  void _openCatalog(ReaderSessionState session) {
+  ThemeData _buildReaderUiTheme(ReaderThemePreset preset) {
+    final appPreset = ref.read(appThemeProvider).activePreset;
+    return preset.isNight
+        ? AppThemes.buildDarkTheme(appPreset)
+        : AppThemes.buildLightTheme(appPreset);
+  }
+
+  void _openCatalog(ReaderSessionState session, ReaderThemePreset preset) {
     setState(() => _showMenu = false);
+    final uiTheme = _buildReaderUiTheme(preset);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => ReaderCatalogSheet(
-        bookName: session.book?.bookName ?? '目录',
-        chapters: session.chapters,
-        currentChapterIndex: session.currentChapterIndex,
-        onSelectChapter: (idx) {
-          ref
-              .read(readerSessionProvider(widget.bookUrl).notifier)
-              .jumpToChapter(idx);
-        },
+      backgroundColor: uiTheme.bottomSheetTheme.modalBackgroundColor,
+      builder: (_) => Theme(
+        data: uiTheme,
+        child: ReaderCatalogSheet(
+          bookName: session.book?.bookName ?? '目录',
+          chapters: session.chapters,
+          currentChapterIndex: session.currentChapterIndex,
+          onSelectChapter: (idx) {
+            ref
+                .read(readerSessionProvider(widget.bookUrl).notifier)
+                .jumpToChapter(idx);
+          },
+        ),
       ),
     );
   }
@@ -113,26 +121,43 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final cfg = ref.watch(readerConfigProvider);
-          return ReaderSettingsSheet(
-            config: cfg,
-            onChanged: _updateConfig,
+          final appPreset = ref.watch(appThemeProvider).activePreset;
+          final uiTheme = cfg.themePreset.isNight
+              ? AppThemes.buildDarkTheme(appPreset)
+              : AppThemes.buildLightTheme(appPreset);
+          return Theme(
+            data: uiTheme,
+            child: Material(
+              color: uiTheme.bottomSheetTheme.modalBackgroundColor,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(18)),
+              child: ReaderSettingsSheet(
+                config: cfg,
+                onChanged: _updateConfig,
+              ),
+            ),
           );
         },
       ),
     );
   }
 
-  void _openPurification() {
+  void _openPurification(ReaderThemePreset preset) {
     setState(() => _showMenu = false);
+    final uiTheme = _buildReaderUiTheme(preset);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => ReplaceRuleSheet(
-        onRulesChanged: () {
-          ref
-              .read(readerSessionProvider(widget.bookUrl).notifier)
-              .reloadReplaceRules();
-        },
+      backgroundColor: uiTheme.bottomSheetTheme.modalBackgroundColor,
+      builder: (_) => Theme(
+        data: uiTheme,
+        child: ReplaceRuleSheet(
+          onRulesChanged: () {
+            ref
+                .read(readerSessionProvider(widget.bookUrl).notifier)
+                .reloadReplaceRules();
+          },
+        ),
       ),
     );
   }
@@ -142,96 +167,122 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     final config = ref.watch(readerConfigProvider);
     final session = ref.watch(readerSessionProvider(widget.bookUrl));
     final notifier = ref.read(readerSessionProvider(widget.bookUrl).notifier);
+    final appPreset = ref.watch(appThemeProvider).activePreset;
     final theme = config.themePreset;
+    final readerUiTheme = theme.isNight
+        ? AppThemes.buildDarkTheme(appPreset)
+        : AppThemes.buildLightTheme(appPreset);
 
-    return Scaffold(
-      backgroundColor: theme.backgroundColor,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final media = MediaQuery.of(context);
-          final contentW =
-              (constraints.maxWidth - config.horizontalPadding * 2)
-                  .clamp(120.0, 2000.0);
-          final contentH = (constraints.maxHeight -
-                  media.padding.top -
-                  media.padding.bottom -
-                  config.verticalPadding -
-                  64)
-              .clamp(160.0, 4000.0);
-          final nextSize = Size(contentW, contentH);
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness:
+          theme.isNight ? Brightness.light : Brightness.dark,
+      statusBarBrightness: theme.isNight ? Brightness.dark : Brightness.light,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          theme.isNight ? Brightness.light : Brightness.dark,
+    );
 
-          if ((nextSize.width - _lastLayoutSize.width).abs() > 1 ||
-              (nextSize.height - _lastLayoutSize.height).abs() > 1) {
-            _lastLayoutSize = nextSize;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              notifier.updateLayoutAndRepaginate(nextSize);
-            });
-          }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Theme(
+        data: readerUiTheme,
+        child: Scaffold(
+          backgroundColor: theme.backgroundColor,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              // 使用稳定的 viewPadding，避免状态栏/键盘变化时触发整书重分页闪烁
+              final viewPadding = MediaQuery.viewPaddingOf(context);
+              final contentW =
+                  (constraints.maxWidth - config.horizontalPadding * 2)
+                      .clamp(120.0, 2000.0);
+              final contentH = (constraints.maxHeight -
+                      viewPadding.top -
+                      viewPadding.bottom -
+                      config.verticalPadding -
+                      64)
+                  .clamp(160.0, 4000.0);
+              final nextSize = Size(contentW, contentH);
 
-          return Stack(
-            children: [
-              // 核心阅读器内容区（按翻页模式动态路由到 4 种翻页视图）
-              if (session.errorMessage != null)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          session.errorMessage!,
-                          style: TextStyle(color: theme.textColor),
-                          textAlign: TextAlign.center,
+              if ((nextSize.width - _lastLayoutSize.width).abs() > 1 ||
+                  (nextSize.height - _lastLayoutSize.height).abs() > 1) {
+                _lastLayoutSize = nextSize;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  notifier.updateLayoutAndRepaginate(nextSize);
+                });
+              }
+
+              return Stack(
+                children: [
+                  // 核心阅读器内容区（按翻页模式动态路由到 4 种翻页视图）
+                  if (session.errorMessage != null)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              session.errorMessage!,
+                              style: TextStyle(color: theme.textColor),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () => notifier.initialize(),
+                              child: const Text('重试加载'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () => notifier.initialize(),
-                          child: const Text('重试加载'),
+                      ),
+                    )
+                  else
+                    _buildFlipEngine(session, config, notifier),
+
+                  // 软件亮度遮罩（当未跟随系统亮度时平滑降低亮度）
+                  if (!config.followSystemBrightness && config.brightness < 1.0)
+                    IgnorePointer(
+                      child: Container(
+                        color: Colors.black.withValues(
+                          alpha: (1.0 - config.brightness).clamp(0.0, 0.72),
                         ),
-                      ],
+                      ),
+                    ),
+
+                  // 顶部菜单栏
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    top: _showMenu ? 0 : -(viewPadding.top + 80),
+                    left: 0,
+                    right: 0,
+                    child: _buildTopBar(readerUiTheme, session, theme),
+                  ),
+
+                  // 底部控制栏
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    bottom: _showMenu ? 0 : -(viewPadding.bottom + 180),
+                    left: 0,
+                    right: 0,
+                    child: _buildBottomBar(
+                      readerUiTheme,
+                      session,
+                      config,
+                      notifier,
                     ),
                   ),
-                )
-              else
-                _buildFlipEngine(session, config, notifier),
 
-              // 软件亮度遮罩（当未跟随系统亮度时平滑降低亮度）
-              if (!config.followSystemBrightness && config.brightness < 1.0)
-                IgnorePointer(
-                  child: Container(
-                    color: Colors.black.withValues(
-                      alpha: (1.0 - config.brightness).clamp(0.0, 0.72),
-                    ),
-                  ),
-                ),
-
-              // 顶部菜单栏
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                top: _showMenu ? 0 : -110,
-                left: 0,
-                right: 0,
-                child: _buildTopBar(context, session),
-              ),
-
-              // 底部控制栏
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOut,
-                bottom: _showMenu ? 0 : -200,
-                left: 0,
-                right: 0,
-                child: _buildBottomBar(context, session, config, notifier),
-              ),
-
-              // 加载指示器
-              if (session.isLoading)
-                const Center(child: CircularProgressIndicator()),
-            ],
-          );
-        },
+                  // 加载指示器
+                  if (session.isLoading)
+                    const Center(child: CircularProgressIndicator()),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -300,14 +351,18 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     }
   }
 
-  Widget _buildTopBar(BuildContext context, ReaderSessionState session) {
-    final cs = Theme.of(context).colorScheme;
+  Widget _buildTopBar(
+    ThemeData uiTheme,
+    ReaderSessionState session,
+    ReaderThemePreset preset,
+  ) {
+    final cs = uiTheme.colorScheme;
     final currentTitle = session.chapters.isNotEmpty
         ? session.chapters[session.currentChapterIndex].title
         : (session.book?.bookName ?? '');
 
     return Material(
-      color: cs.surface.withValues(alpha: 0.96),
+      color: cs.surface.withValues(alpha: 0.97),
       elevation: 4,
       child: SafeArea(
         bottom: false,
@@ -316,7 +371,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back),
+                icon: Icon(Icons.arrow_back, color: cs.onSurface),
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
@@ -328,9 +383,10 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                       session.book?.bookName ?? '阅读',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
                       ),
                     ),
                     Text(
@@ -347,8 +403,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
               ),
               IconButton(
                 tooltip: '替换净化',
-                icon: const Icon(Icons.cleaning_services_outlined),
-                onPressed: _openPurification,
+                icon: Icon(
+                  Icons.cleaning_services_outlined,
+                  color: cs.onSurface,
+                ),
+                onPressed: () => _openPurification(preset),
               ),
             ],
           ),
@@ -358,17 +417,17 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
   }
 
   Widget _buildBottomBar(
-    BuildContext context,
+    ThemeData uiTheme,
     ReaderSessionState session,
     ReaderConfig config,
     ReaderSessionNotifier notifier,
   ) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = uiTheme.colorScheme;
     final isNight = config.themePreset.isNight;
     final maxChapter = (session.chapters.length - 1).clamp(0, 999999);
 
     return Material(
-      color: cs.surface.withValues(alpha: 0.96),
+      color: cs.surface.withValues(alpha: 0.97),
       elevation: 8,
       child: SafeArea(
         top: false,
@@ -417,18 +476,21 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                   _BottomAction(
                     icon: Icons.format_list_bulleted,
                     label: '目录',
-                    onTap: () => _openCatalog(session),
+                    color: cs.onSurface,
+                    onTap: () => _openCatalog(session, config.themePreset),
                   ),
                   _BottomAction(
                     icon: Icons.auto_fix_high_outlined,
                     label: '净化',
-                    onTap: _openPurification,
+                    color: cs.onSurface,
+                    onTap: () => _openPurification(config.themePreset),
                   ),
                   _BottomAction(
                     icon: isNight
                         ? Icons.wb_sunny_outlined
                         : Icons.dark_mode_outlined,
                     label: isNight ? '日间' : '夜间',
+                    color: cs.onSurface,
                     onTap: () {
                       _updateConfig(
                         config.copyWith(
@@ -440,6 +502,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                   _BottomAction(
                     icon: Icons.tune,
                     label: '设置',
+                    color: cs.onSurface,
                     onTap: _openSettings,
                   ),
                 ],
@@ -456,11 +519,13 @@ class _BottomAction extends StatelessWidget {
   const _BottomAction({
     required this.icon,
     required this.label,
+    required this.color,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
+  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -473,9 +538,9 @@ class _BottomAction extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 22),
+            Icon(icon, size: 22, color: color),
             const SizedBox(height: 3),
-            Text(label, style: const TextStyle(fontSize: 11.5)),
+            Text(label, style: TextStyle(fontSize: 11.5, color: color)),
           ],
         ),
       ),

@@ -15,6 +15,7 @@ class ReplaceRulePage extends ConsumerStatefulWidget {
 class _ReplaceRulePageState extends ConsumerState<ReplaceRulePage> {
   List<ReplaceRule> _rules = [];
   bool _loading = true;
+  bool _loadedOnce = false;
 
   @override
   void initState() {
@@ -23,11 +24,15 @@ class _ReplaceRulePageState extends ConsumerState<ReplaceRulePage> {
   }
 
   Future<void> _load() async {
+    if (!_loadedOnce) {
+      setState(() => _loading = true);
+    }
     final list = await ref.read(replaceRuleDaoProvider).getAllRules();
     if (mounted) {
       setState(() {
         _rules = list;
         _loading = false;
+        _loadedOnce = true;
       });
     }
   }

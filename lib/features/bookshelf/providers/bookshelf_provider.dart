@@ -20,6 +20,7 @@ class BookshelfState {
     this.sortMode = 0,
     this.filterKeyword = '',
     this.isLoading = true,
+    this.initialized = false,
   });
 
   final List<Book> books;
@@ -30,6 +31,7 @@ class BookshelfState {
   final int sortMode;
   final String filterKeyword;
   final bool isLoading;
+  final bool initialized;
 
   BookshelfState copyWith({
     List<Book>? books,
@@ -40,6 +42,7 @@ class BookshelfState {
     int? sortMode,
     String? filterKeyword,
     bool? isLoading,
+    bool? initialized,
   }) {
     return BookshelfState(
       books: books ?? this.books,
@@ -50,6 +53,7 @@ class BookshelfState {
       sortMode: sortMode ?? this.sortMode,
       filterKeyword: filterKeyword ?? this.filterKeyword,
       isLoading: isLoading ?? this.isLoading,
+      initialized: initialized ?? this.initialized,
     );
   }
 }
@@ -58,23 +62,35 @@ class BookshelfNotifier extends StateNotifier<BookshelfState> {
   BookshelfNotifier({
     required this.bookDao,
     required this.groupDao,
-  }) : super(const BookshelfState()) {
-    _init();
+    SharedPreferences? initialPrefs,
+  }) : super(
+          BookshelfState(
+            isGridMode:
+                initialPrefs?.getBool(AppConstants.prefBookshelfGrid) ?? false,
+            sortMode: initialPrefs?.getInt(AppConstants.prefBookshelfSort) ?? 0,
+          ),
+        ) {
+    _init(hasInitialPrefs: initialPrefs != null);
   }
 
   final BookDao bookDao;
   final BookGroupDao groupDao;
 
-  Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isGrid = prefs.getBool(AppConstants.prefBookshelfGrid) ?? false;
-    final sort = prefs.getInt(AppConstants.prefBookshelfSort) ?? 0;
-    state = state.copyWith(isGridMode: isGrid, sortMode: sort);
+  Future<void> _init({required bool hasInitialPrefs}) async {
+    if (!hasInitialPrefs) {
+      final prefs = await SharedPreferences.getInstance();
+      final isGrid = prefs.getBool(AppConstants.prefBookshelfGrid) ?? false;
+      final sort = prefs.getInt(AppConstants.prefBookshelfSort) ?? 0;
+      state = state.copyWith(isGridMode: isGrid, sortMode: sort);
+    }
     await refresh();
   }
 
   Future<void> refresh() async {
-    state = state.copyWith(isLoading: true);
+    // 仅在首次冷启动时显示全屏加载圈，后续切换分组或从阅读页返回时平滑就地刷新避免闪屏
+    if (!state.initialized) {
+      state = state.copyWith(isLoading: true);
+    }
     final groups = await groupDao.getAllGroups();
     final books = await bookDao.getBookshelfBooks(
       bookType: state.selectedBookType,
@@ -86,6 +102,7 @@ class BookshelfNotifier extends StateNotifier<BookshelfState> {
       groups: groups,
       books: books,
       isLoading: false,
+      initialized: true,
     );
   }
 
@@ -192,5 +209,6 @@ final bookshelfProvider =
   return BookshelfNotifier(
     bookDao: ref.watch(bookDaoProvider),
     groupDao: ref.watch(bookGroupDaoProvider),
+    initialPrefs: ref.watch(sharedPreferencesProvider),
   );
 });

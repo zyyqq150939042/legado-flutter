@@ -26,6 +26,7 @@ class _BookSourceListPageState extends ConsumerState<BookSourceListPage> {
   String _selectedGroup = '全部';
   String _keyword = '';
   bool _loading = true;
+  bool _loadedOnce = false;
 
   @override
   void initState() {
@@ -34,7 +35,9 @@ class _BookSourceListPageState extends ConsumerState<BookSourceListPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (!_loadedOnce) {
+      setState(() => _loading = true);
+    }
     final dao = ref.read(bookSourceDaoProvider);
     final groups = await dao.getAllGroups();
     final list = await dao.getAllSources(
@@ -46,6 +49,7 @@ class _BookSourceListPageState extends ConsumerState<BookSourceListPage> {
         _groups = groups;
         _sources = list;
         _loading = false;
+        _loadedOnce = true;
       });
     }
   }
