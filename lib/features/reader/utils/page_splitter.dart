@@ -182,13 +182,13 @@ class PageSplitter {
     List<ReaderPageSlice> pages,
     int charOffset,
   ) {
-    if (pages.isEmpty) return 0;
+    if (pages.isEmpty || charOffset <= 0) return 0;
     for (int i = 0; i < pages.length; i++) {
       if (charOffset >= pages[i].startCharOffset &&
-          charOffset <= pages[i].endCharOffset) {
+          charOffset < pages[i].endCharOffset) {
         return i;
       }
     }
-    return 0;
+    return charOffset >= pages.last.startCharOffset ? pages.length - 1 : 0;
   }
 }
