@@ -84,6 +84,9 @@ class _BookSourceDebugPageState extends ConsumerState<BookSourceDebugPage> {
               decoration: BoxDecoration(
                 color: const Color(0xFF14171D),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
               child: _logs.isEmpty
                   ? const Text(

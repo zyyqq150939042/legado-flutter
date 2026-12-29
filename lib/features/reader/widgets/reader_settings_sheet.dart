@@ -9,14 +9,17 @@ class ReaderSettingsSheet extends StatelessWidget {
     super.key,
     required this.config,
     required this.onChanged,
+    this.effectiveBrightness = Brightness.light,
   });
 
   final ReaderConfig config;
   final ValueChanged<ReaderConfig> onChanged;
+  final Brightness effectiveBrightness;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final activeTheme = config.resolveTheme(effectiveBrightness);
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -174,15 +177,52 @@ class ReaderSettingsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
 
-            // 5. 阅读主题背景色
-            const Text('阅读背景', style: TextStyle(fontWeight: FontWeight.w600)),
+            // 5. 阅读主题背景色（支持跟随系统昼夜切换）
+            Row(
+              children: [
+                const Text(
+                  '阅读背景',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                FilterChip(
+                  label: const Text('跟随系统昼夜'),
+                  selected: config.followSystemTheme,
+                  onSelected: (selected) => onChanged(
+                    config.copyWith(
+                      followSystemTheme: selected,
+                      themeId: activeTheme.id,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: ReaderConstants.themes.map((preset) {
-                final selected = config.themeId == preset.id;
+                final selected = activeTheme.id == preset.id;
                 return GestureDetector(
-                  onTap: () => onChanged(config.copyWith(themeId: preset.id)),
+                  onTap: () {
+                    if (!preset.isNight) {
+                      onChanged(
+                        config.copyWith(
+                          dayThemeId: preset.id,
+                          themeId: preset.id,
+                          followSystemTheme: config.followSystemTheme &&
+                              effectiveBrightness == Brightness.light,
+                        ),
+                      );
+                    } else {
+                      onChanged(
+                        config.copyWith(
+                          themeId: preset.id,
+                          followSystemTheme: config.followSystemTheme &&
+                              effectiveBrightness == Brightness.dark,
+                        ),
+                      );
+                    }
+                  },
                   child: Column(
                     children: [
                       Container(

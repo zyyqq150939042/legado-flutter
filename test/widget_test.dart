@@ -39,4 +39,24 @@ void main() {
       1,
     );
   });
+
+  test('ReaderConfig 默认跟随系统昼夜自动切换并记忆日间纸张', () {
+    const cfg = ReaderConfig(dayThemeId: 'eye_green');
+    expect(cfg.followSystemTheme, isTrue);
+    expect(cfg.resolveTheme(Brightness.light).id, 'eye_green');
+    expect(cfg.resolveTheme(Brightness.dark).id, 'night_dark');
+
+    final manual = cfg.copyWith(
+      followSystemTheme: false,
+      themeId: 'soft_blue',
+    );
+    expect(manual.resolveTheme(Brightness.dark).id, 'soft_blue');
+
+    // 旧版 JSON 升级兼容：未包含 followSystemTheme 字段时默认开启跟随系统
+    final legacy = ReaderConfig.fromJson(const {'themeId': 'paper_white'});
+    expect(legacy.followSystemTheme, isTrue);
+    expect(legacy.dayThemeId, 'paper_white');
+    expect(legacy.resolveTheme(Brightness.light).id, 'paper_white');
+    expect(legacy.resolveTheme(Brightness.dark).id, 'night_dark');
+  });
 }

@@ -31,6 +31,14 @@ class ThemeConfigPage extends ConsumerWidget {
             '深色模式',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 4),
+          Text(
+            '选择“跟随系统”时，应用界面与阅读器纸张均会自动适应系统白天/黑夜切换。',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(height: 10),
           SegmentedButton<ThemeMode>(
             segments: const [

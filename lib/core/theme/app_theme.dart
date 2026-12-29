@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// 对标 legado-Harmony Theme.ets 的主题配色结构
 class AppThemePreset {
@@ -109,6 +110,13 @@ class AppThemes {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarColor: Colors.white,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
         iconTheme: IconThemeData(color: Color(0xFF181C23)),
         titleTextStyle: TextStyle(
           color: Color(0xFF181C23),
@@ -318,6 +326,13 @@ class AppThemes {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Color(0xFF181B22),
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
         iconTheme: IconThemeData(color: Color(0xFFF3F4F6)),
         titleTextStyle: TextStyle(
           color: Color(0xFFF3F4F6),

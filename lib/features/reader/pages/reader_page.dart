@@ -119,12 +119,18 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
       context: context,
       isScrollControlled: true,
       builder: (_) => Consumer(
-        builder: (context, ref, _) {
+        builder: (sheetContext, ref, _) {
           final cfg = ref.watch(readerConfigProvider);
-          final appPreset = ref.watch(appThemeProvider).activePreset;
-          final uiTheme = cfg.themePreset.isNight
-              ? AppThemes.buildDarkTheme(appPreset)
-              : AppThemes.buildLightTheme(appPreset);
+          final appTheme = ref.watch(appThemeProvider);
+          final liveBrightness = switch (appTheme.themeMode) {
+            ThemeMode.dark => Brightness.dark,
+            ThemeMode.light => Brightness.light,
+            ThemeMode.system => MediaQuery.platformBrightnessOf(sheetContext),
+          };
+          final resolved = cfg.resolveTheme(liveBrightness);
+          final uiTheme = resolved.isNight
+              ? AppThemes.buildDarkTheme(appTheme.activePreset)
+              : AppThemes.buildLightTheme(appTheme.activePreset);
           return Theme(
             data: uiTheme,
             child: Material(
@@ -133,6 +139,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                   const BorderRadius.vertical(top: Radius.circular(18)),
               child: ReaderSettingsSheet(
                 config: cfg,
+                effectiveBrightness: liveBrightness,
                 onChanged: _updateConfig,
               ),
             ),
@@ -164,11 +171,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
 
   @override
   Widget build(BuildContext context) {
+    final outerBrightness = Theme.of(context).brightness;
     final config = ref.watch(readerConfigProvider);
     final session = ref.watch(readerSessionProvider(widget.bookUrl));
     final notifier = ref.read(readerSessionProvider(widget.bookUrl).notifier);
     final appPreset = ref.watch(appThemeProvider).activePreset;
-    final theme = config.themePreset;
+    final theme = config.resolveTheme(outerBrightness);
+    final effectiveConfig = config.copyWith(themeId: theme.id);
     final readerUiTheme = theme.isNight
         ? AppThemes.buildDarkTheme(appPreset)
         : AppThemes.buildLightTheme(appPreset);
@@ -238,7 +247,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                       ),
                     )
                   else
-                    _buildFlipEngine(session, config, notifier),
+                    _buildFlipEngine(session, effectiveConfig, notifier),
 
                   // 软件亮度遮罩（当未跟随系统亮度时平滑降低亮度）
                   if (!config.followSystemBrightness && config.brightness < 1.0)
@@ -271,6 +280,7 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                       readerUiTheme,
                       session,
                       config,
+                      theme,
                       notifier,
                     ),
                   ),
@@ -420,10 +430,11 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
     ThemeData uiTheme,
     ReaderSessionState session,
     ReaderConfig config,
+    ReaderThemePreset activeTheme,
     ReaderSessionNotifier notifier,
   ) {
     final cs = uiTheme.colorScheme;
-    final isNight = config.themePreset.isNight;
+    final isNight = activeTheme.isNight;
     final maxChapter = (session.chapters.length - 1).clamp(0, 999999);
 
     return Material(
@@ -477,13 +488,13 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                     icon: Icons.format_list_bulleted,
                     label: '目录',
                     color: cs.onSurface,
-                    onTap: () => _openCatalog(session, config.themePreset),
+                    onTap: () => _openCatalog(session, activeTheme),
                   ),
                   _BottomAction(
                     icon: Icons.auto_fix_high_outlined,
                     label: '净化',
                     color: cs.onSurface,
-                    onTap: () => _openPurification(config.themePreset),
+                    onTap: () => _openPurification(activeTheme),
                   ),
                   _BottomAction(
                     icon: isNight
@@ -492,11 +503,25 @@ class _ReaderPageState extends ConsumerState<ReaderPage> {
                     label: isNight ? '日间' : '夜间',
                     color: cs.onSurface,
                     onTap: () {
-                      _updateConfig(
-                        config.copyWith(
-                          themeId: isNight ? 'warm_parchment' : 'night_dark',
-                        ),
-                      );
+                      if (isNight) {
+                        final nextDay = config.dayThemeId == 'night_dark'
+                            ? 'warm_parchment'
+                            : config.dayThemeId;
+                        _updateConfig(
+                          config.copyWith(
+                            followSystemTheme: false,
+                            themeId: nextDay,
+                          ),
+                        );
+                      } else {
+                        _updateConfig(
+                          config.copyWith(
+                            followSystemTheme: false,
+                            dayThemeId: activeTheme.id,
+                            themeId: 'night_dark',
+                          ),
+                        );
+                      }
                     },
                   ),
                   _BottomAction(

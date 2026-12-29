@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/database_providers.dart';
+import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/date_utils.dart';
 
 /// 我的/个人中心页面（对标 legado-Harmony MyCenter.ets）
@@ -51,6 +52,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final themeMode = ref.watch(appThemeProvider).themeMode;
+    final modeLabel = switch (themeMode) {
+      ThemeMode.system => '跟随系统昼夜',
+      ThemeMode.light => '浅色模式',
+      ThemeMode.dark => '深色模式',
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('我的')),
       body: RefreshIndicator(
@@ -161,7 +168,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ListTile(
                     leading: Icon(Icons.palette_outlined, color: cs.primary),
                     title: const Text('主题设置'),
-                    subtitle: const Text('5 套经典主题色、自定义配色与深色模式'),
+                    subtitle: Text('当前：$modeLabel · 5 套经典主题色与自定义配色'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/theme-config'),
                   ),
@@ -221,6 +228,12 @@ class _StatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final themeMode = ref.watch(appThemeProvider).themeMode;
+    final modeLabel = switch (themeMode) {
+      ThemeMode.system => '跟随系统昼夜',
+      ThemeMode.light => '浅色模式',
+      ThemeMode.dark => '深色模式',
+    };
     return Column(
       children: [
         Text(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import '../../core/constants/reader_constants.dart';
 
@@ -12,6 +13,8 @@ class ReaderConfig {
     this.verticalPadding = ReaderConstants.defaultVerticalPadding,
     this.isBold = false,
     this.themeId = 'warm_parchment',
+    this.dayThemeId = 'warm_parchment',
+    this.followSystemTheme = true,
     this.flipMode = FlipPageMode.cover,
     this.brightness = 1.0,
     this.followSystemBrightness = true,
@@ -27,6 +30,12 @@ class ReaderConfig {
   final double verticalPadding;
   final bool isBold;
   final String themeId;
+
+  /// 白天模式偏好纸张（跟随系统昼夜切换时，白天自动恢复此纸张）
+  final String dayThemeId;
+
+  /// 阅读背景是否跟随系统/应用昼夜模式自动切换
+  final bool followSystemTheme;
   final FlipPageMode flipMode;
   final double brightness;
   final bool followSystemBrightness;
@@ -36,6 +45,19 @@ class ReaderConfig {
 
   ReaderThemePreset get themePreset => ReaderConstants.themeById(themeId);
 
+  /// 结合系统/应用当前昼夜亮度解析最终阅读纸张主题
+  ReaderThemePreset resolveTheme(Brightness brightness) {
+    if (followSystemTheme) {
+      if (brightness == Brightness.dark) {
+        return ReaderConstants.themeById('night_dark');
+      }
+      final safeDayId =
+          dayThemeId == 'night_dark' ? 'warm_parchment' : dayThemeId;
+      return ReaderConstants.themeById(safeDayId);
+    }
+    return ReaderConstants.themeById(themeId);
+  }
+
   ReaderConfig copyWith({
     double? fontSize,
     double? lineHeight,
@@ -44,6 +66,8 @@ class ReaderConfig {
     double? verticalPadding,
     bool? isBold,
     String? themeId,
+    String? dayThemeId,
+    bool? followSystemTheme,
     FlipPageMode? flipMode,
     double? brightness,
     bool? followSystemBrightness,
@@ -59,6 +83,8 @@ class ReaderConfig {
       verticalPadding: verticalPadding ?? this.verticalPadding,
       isBold: isBold ?? this.isBold,
       themeId: themeId ?? this.themeId,
+      dayThemeId: dayThemeId ?? this.dayThemeId,
+      followSystemTheme: followSystemTheme ?? this.followSystemTheme,
       flipMode: flipMode ?? this.flipMode,
       brightness: brightness ?? this.brightness,
       followSystemBrightness:
@@ -77,6 +103,8 @@ class ReaderConfig {
         'verticalPadding': verticalPadding,
         'isBold': isBold,
         'themeId': themeId,
+        'dayThemeId': dayThemeId,
+        'followSystemTheme': followSystemTheme,
         'flipMode': flipMode.code,
         'brightness': brightness,
         'followSystemBrightness': followSystemBrightness,
@@ -88,6 +116,9 @@ class ReaderConfig {
   String toJsonString() => jsonEncode(toJson());
 
   factory ReaderConfig.fromJson(Map<String, dynamic> json) {
+    final savedThemeId = (json['themeId'] as String?) ?? 'warm_parchment';
+    final savedDayThemeId = (json['dayThemeId'] as String?) ??
+        (savedThemeId != 'night_dark' ? savedThemeId : 'warm_parchment');
     return ReaderConfig(
       fontSize: (json['fontSize'] as num?)?.toDouble() ??
           ReaderConstants.defaultFontSize,
@@ -100,7 +131,9 @@ class ReaderConfig {
       verticalPadding: (json['verticalPadding'] as num?)?.toDouble() ??
           ReaderConstants.defaultVerticalPadding,
       isBold: (json['isBold'] as bool?) ?? false,
-      themeId: (json['themeId'] as String?) ?? 'warm_parchment',
+      themeId: savedThemeId,
+      dayThemeId: savedDayThemeId,
+      followSystemTheme: (json['followSystemTheme'] as bool?) ?? true,
       flipMode: FlipPageMode.fromCode((json['flipMode'] as int?) ?? 0),
       brightness: (json['brightness'] as num?)?.toDouble() ?? 1.0,
       followSystemBrightness:
