@@ -1,0 +1,37 @@
+name: legado_flutter
+description: "Legado / 开源阅读 Flutter 跨平台重构版（对标 legado-Harmony，支持 Android & iOS）"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.27.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.2
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  shared_preferences: ^2.3.3
+  dio: ^5.7.0
+  html: ^0.15.4
+  xml: ^6.5.0
+  archive: ^3.6.1
+  charset: ^2.0.1
+  file_picker: ^11.0.3
+  cached_network_image: ^3.4.1
+  webview_flutter: ^4.10.0
+  intl: '>=0.19.0 <0.21.0'
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
