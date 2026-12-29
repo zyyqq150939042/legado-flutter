@@ -51,14 +51,16 @@ class _BookSourceListPageState extends ConsumerState<BookSourceListPage> {
   }
 
   Future<void> _importFromFile() async {
-    final result = await FilePicker.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['json', 'txt'],
     );
-    final path = result?.files.single.path;
-    if (path == null) return;
+    if (file == null) return;
     try {
-      final raw = await File(path).readAsString();
+      final path = file.path;
+      final raw = path != null
+          ? await File(path).readAsString()
+          : utf8.decode(await file.readAsBytes(), allowMalformed: true);
       final parsed = BookSourceService.parseSourcesFromJsonString(raw);
       final count = await ref.read(bookSourceDaoProvider).upsertSources(parsed);
       await _load();

@@ -141,22 +141,38 @@ class BookshelfNotifier extends StateNotifier<BookshelfState> {
 
   /// 批量导入本地 TXT / EPUB 电子书（对齐 legado-Harmony 一次性导入多本书籍 PR #342）
   Future<({int imported, List<String> errors})> importLocalBooks() async {
-    final result = await FilePicker.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['txt', 'epub'],
-      allowMultiple: true,
     );
-    if (result == null || result.files.isEmpty) {
+    if (files.isEmpty) {
       return (imported: 0, errors: <String>[]);
     }
 
     int imported = 0;
     final errors = <String>[];
-    for (final file in result.files) {
-      final path = file.path;
-      if (path == null) continue;
+    for (final file in files) {
       try {
-        final parsed = await LocalBookParser.parseFile(path);
+        final path = file.path;
+        final ParsedLocalBook parsed;
+        if (path != null) {
+          parsed = await LocalBookParser.parseFile(path);
+        } else {
+          final bytes = await file.readAsBytes();
+          final lower = file.name.toLowerCase();
+          final baseName = file.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+          parsed = lower.endsWith('.epub')
+              ? LocalBookParser.parseEpubBytes(
+                  bytes: bytes,
+                  bookUrl: file.uri.toString(),
+                  fallbackTitle: baseName,
+                )
+              : LocalBookParser.parseTxtBytes(
+                  bytes: bytes,
+                  bookUrl: file.uri.toString(),
+                  bookName: baseName,
+                );
+        }
         await bookDao.upsertBook(parsed.book);
         await bookDao.saveChapters(parsed.book.bookUrl, parsed.chapters);
         imported++;
